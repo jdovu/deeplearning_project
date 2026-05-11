@@ -94,7 +94,7 @@ def build_image_pipeline(
 	training=False,
 	shuffle_buffer=1000,
 ):
-	"""Create a tf.data pipeline for image classification."""
+	"""Create a tf.data pipeline for image classification. Set training to True if augmenting images"""
 	ds = tf.data.Dataset.from_tensor_slices((image_paths, labels))
 
 	if training:
@@ -117,21 +117,21 @@ def build_image_pipeline(
 def build_convnext_tiny(
 	input_shape=(224, 224, 3),
 	dropout_rate=0.2,
-	train_backbone=False,
+	train_backbone=False, # convnext tiny feature extraction layers
 ):
 	"""Build a ConvNeXt Tiny binary classifier with ImageNet weights."""
 	backbone = tf.keras.applications.ConvNeXtTiny(
-		include_top=False,
+		include_top=False, # load ConvNeXt Tiny without original 1000-class output layer
 		weights="imagenet",
 		input_shape=input_shape,
 		pooling="avg",
 	)
-	backbone.trainable = train_backbone
+	backbone.trainable = train_backbone # frozen during inital training so only newly added binary class layer is trained
 
 	inputs = tf.keras.Input(shape=input_shape)
 	x = backbone(inputs, training=False)
 	x = tf.keras.layers.Dropout(dropout_rate)(x)
-	outputs = tf.keras.layers.Dense(1, activation="sigmoid")(x)
+	outputs = tf.keras.layers.Dense(1, activation="sigmoid")(x) # replace with binary prediction
 
 	model = tf.keras.Model(inputs=inputs, outputs=outputs, name="convnext_tiny_binary")
 	return model
@@ -168,6 +168,9 @@ def train_model(model, train_ds, val_ds, epochs=5, class_weight=None, callbacks=
 def evaluate_model(model, test_ds):
 	"""Evaluate model on a held-out test dataset."""
 	return model.evaluate(test_ds, return_dict=True)
+
+def predict_model(model, test_ds):
+	return model.predict(test_ds)
 
 
 
